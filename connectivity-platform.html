@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConnectivityOS — Platform Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1318;
+    --surface2: #111820;
+    --border: rgba(255,255,255,0.06);
+    --accent: #00e5a0;
+    --accent2: #0080ff;
+    --accent3: #ff6b35;
+    --accent4: #a855f7;
+    --text: #e8edf2;
+    --muted: #5a6a7a;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID NOISE */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* GLOW ORBS */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb-1 { width:500px;height:500px;background:rgba(0,229,160,0.06);top:-100px;right:-100px; }
+  .orb-2 { width:400px;height:400px;background:rgba(0,128,255,0.05);bottom:100px;left:-150px; }
+  .orb-3 { width:300px;height:300px;background:rgba(168,85,247,0.04);top:40%;left:40%; }
+
+  /* LAYOUT */
+  .app { position:relative; z-index:1; display:grid; grid-template-rows:auto 1fr; min-height:100vh; }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    backdrop-filter: blur(12px);
+    background: rgba(8,12,16,0.8);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    display: grid; place-items: center;
+    position: relative;
+  }
+  .logo-icon::before {
+    content:'';
+    width:10px;height:10px;
+    background:var(--accent);
+    border-radius:2px;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .logo span { color: var(--accent); }
+
+  .nav { display:flex;gap:2px; }
+  .nav-item {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface); }
+  .nav-item.active { color: var(--accent); background: rgba(0,229,160,0.08); }
+
+  .header-right { display:flex;align-items:center;gap:16px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 10px;
+    color: var(--accent);
+    border: 1px solid rgba(0,229,160,0.2);
+    background: rgba(0,229,160,0.06);
+    padding: 4px 10px; border-radius: 20px;
+    letter-spacing: 0.08em;
+  }
+  .pulse {
+    width:6px;height:6px;border-radius:50%;
+    background:var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  .avatar {
+    width:32px;height:32px;border-radius:50%;
+    background: linear-gradient(135deg, var(--accent2), var(--accent4));
+    display:grid;place-items:center;
+    font-family:var(--mono);font-size:11px;font-weight:500;
+    cursor:pointer;
+  }
+
+  /* MAIN */
+  main { display:grid; grid-template-columns:220px 1fr; }
+
+  /* SIDEBAR */
+  sidebar {
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    display: flex; flex-direction: column; gap: 4px;
+    background: rgba(13,19,24,0.5);
+  }
+  .sidebar-section {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 16px 20px 8px;
+  }
+  .sidebar-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+    margin: 0 0 1px;
+  }
+  .sidebar-item:hover { color:var(--text); background:rgba(255,255,255,0.03); }
+  .sidebar-item.active {
+    color: var(--accent);
+    background: rgba(0,229,160,0.06);
+    border-left-color: var(--accent);
+  }
+  .sidebar-item svg { opacity: 0.7; flex-shrink:0; }
+  .sidebar-item.active svg { opacity: 1; }
+  .badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0,229,160,0.12);
+    color: var(--accent);
+  }
+  .badge.warn { background:rgba(255,107,53,0.12);color:var(--accent3); }
+  .badge.info { background:rgba(0,128,255,0.12);color:var(--accent2); }
+
+  /* CONTENT */
+  .content { padding: 32px; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; }
+
+  /* PAGE HEADER */
+  .page-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    animation: fadeUp 0.5s ease both;
+  }
+  .page-title {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .page-title span { color: var(--accent); }
+  .page-sub {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.02em;
+  }
+  .btn-primary {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { background: #00ffb3; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,160,0.3); }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    animation: fadeUp 0.5s 0.1s ease both;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi:hover { border-color: rgba(255,255,255,0.12); }
+  .kpi::before {
+    content:'';
+    position:absolute;top:0;left:0;right:0;height:2px;
+  }
+  .kpi.green::before { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+  .kpi.blue::before  { background: linear-gradient(90deg, transparent, var(--accent2), transparent); }
+  .kpi.orange::before{ background: linear-gradient(90deg, transparent, var(--accent3), transparent); }
+  .kpi.purple::before{ background: linear-gradient(90deg, transparent, var(--accent4), transparent); }
+
+  .kpi-label {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .kpi-value {
+    font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1;
+  }
+  .kpi.green .kpi-value { color: var(--accent); }
+  .kpi.blue .kpi-value  { color: var(--accent2); }
+  .kpi.orange .kpi-value{ color: var(--accent3); }
+  .kpi.purple .kpi-value{ color: var(--accent4); }
+
+  .kpi-delta {
+    margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    display:flex;align-items:center;gap:4px;
+  }
+  .delta-up { color: var(--accent); }
+  .delta-dn { color: var(--accent3); }
+
+  /* TWO COL */
+  .two-col { display: grid; grid-template-columns: 1fr 340px; gap: 16px; animation: fadeUp 0.5s 0.2s ease both; }
+
+  /* CARD */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title {
+    font-family: var(--display);
+    font-size: 13px; font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .card-meta { font-family:var(--mono); font-size:10px; color:var(--muted); letter-spacing:0.06em; }
+
+  /* NETWORK MAP */
+  .network-map {
+    padding: 24px;
+    min-height: 280px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .network-svg { width:100%; height:260px; }
+
+  /* CONNECTORS TABLE */
+  .connectors-list { padding: 8px 0; }
+  .connector-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 80px 60px 50px;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .connector-row:last-child { border-bottom: none; }
+  .connector-row:hover { background: rgba(255,255,255,0.02); }
+  .conn-icon {
+    width:28px;height:28px;border-radius:6px;
+    display:grid;place-items:center;
+    font-size:13px;
+  }
+  .conn-name { font-size:13px;font-weight:500; }
+  .conn-type { font-family:var(--mono);font-size:10px;color:var(--muted); }
+  .conn-lat {
+    font-family:var(--mono);font-size:11px;color:var(--muted);
+    text-align:right;
+  }
+  .conn-msgs {
+    font-family:var(--mono);font-size:11px;color:var(--text);
+    text-align:right;
+  }
+  .status-dot {
+    width:7px;height:7px;border-radius:50%;
+    margin-left:auto;
+  }
+  .s-live { background:var(--accent);box-shadow:0 0 6px var(--accent); }
+  .s-warn { background:var(--accent3);box-shadow:0 0 6px var(--accent3); }
+  .s-off  { background:var(--muted); }
+
+  /* RIGHT PANEL */
+  .right-col { display:flex;flex-direction:column;gap:12px; }
+
+  /* SPRINT CARD */
+  .sprint-items { padding: 12px 0; }
+  .sprint-item {
+    padding: 10px 20px;
+    display:flex;flex-direction:column;gap:4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sprint-item:last-child { border-bottom:none; }
+  .sprint-top { display:flex;align-items:center;justify-content:space-between; }
+  .sprint-label { font-size:12px;font-weight:500;line-height:1.3; }
+  .sprint-tag {
+    font-family:var(--mono);font-size:9px;letter-spacing:0.08em;
+    padding:2px 7px;border-radius:4px;
+    text-transform:uppercase;
+  }
+  .tag-eng { background:rgba(0,128,255,0.12);color:var(--accent2); }
+  .tag-pm  { background:rgba(0,229,160,0.12);color:var(--accent); }
+  .tag-data{ background:rgba(168,85,247,0.12);color:var(--accent4); }
+  .sprint-bar { height:3px;background:var(--surface2);border-radius:2px;overflow:hidden;margin-top:4px; }
+  .sprint-progress { height:100%;border-radius:2px;transition:width 0.5s ease; }
+
+  /* TEAM CARD */
+  .team-grid { display:flex;flex-direction:column;gap:0; }
+  .member-row {
+    display:flex;align-items:center;gap:12px;
+    padding:10px 20px;
+    border-bottom:1px solid var(--border);
+    transition:background 0.15s;cursor:pointer;
+  }
+  .member-row:last-child { border-bottom:none; }
+  .member-row:hover { background:rgba(255,255,255,0.02); }
+  .m-avatar {
+    width:32px;height:32px;border-radius:50%;
+    display:grid;place-items:center;
+    font-size:12px;font-weight:600;
+    flex-shrink:0;
+  }
+  .m-name { font-size:12px;font-weight:500; }
+  .m-role { font-family:var(--mono);font-size:10px;color:var(--muted); }
+  .m-status { margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--muted); }
+  .m-status.online { color:var(--accent); }
+
+  /* THROUGHPUT CHART */
+  .chart-area { padding:20px;padding-top:12px; }
+  .chart-bars {
+    display:flex;align-items:flex-end;gap:4px;height:80px;
+  }
+  .bar-group { display:flex;flex-direction:column;align-items:center;gap:3px;flex:1; }
+  .bar {
+    width:100%;border-radius:3px 3px 0 0;
+    transition:opacity 0.2s;cursor:pointer;
+    min-height:4px;
+  }
+  .bar:hover { opacity:0.8; }
+  .bar-label { font-family:var(--mono);font-size:8px;color:var(--muted); }
+
+  /* ALERTS */
+  .alerts-list { padding:8px 0; }
+  .alert-item {
+    padding:10px 20px;
+    display:flex;gap:10px;align-items:flex-start;
+    border-bottom:1px solid var(--border);
+  }
+  .alert-item:last-child { border-bottom:none; }
+  .alert-icon { font-size:14px;margin-top:1px;flex-shrink:0; }
+  .alert-msg { font-size:12px;line-height:1.4; }
+  .alert-time { font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px; }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity:0;transform:translateY(16px); }
+    to   { opacity:1;transform:translateY(0); }
+  }
+  @keyframes flowLine {
+    from { stroke-dashoffset: 200; }
+    to   { stroke-dashoffset: 0; }
+  }
+  @keyframes nodeGlow {
+    0%,100% { filter: drop-shadow(0 0 4px currentColor); }
+    50% { filter: drop-shadow(0 0 12px currentColor); }
+  }
+
+  .flow-line {
+    stroke-dasharray: 8 4;
+    animation: flowLine 2s linear infinite;
+  }
+
+  .three-col { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;animation:fadeUp 0.5s 0.3s ease both; }
+
+  /* POD ROSTER */
+  .pod-section { animation:fadeUp 0.5s 0.35s ease both; }
+  .pod-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:14px; }
+  .pod-title { font-family:var(--display);font-size:16px;font-weight:700; }
+  .pod-grid { display:grid;grid-template-columns:repeat(5,1fr);gap:10px; }
+  .pod-card {
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:16px;
+    text-align:center;
+    transition:all 0.2s;
+    cursor:pointer;
+  }
+  .pod-card:hover { border-color:rgba(0,229,160,0.25);transform:translateY(-2px); }
+  .pod-avatar {
+    width:44px;height:44px;border-radius:50%;
+    margin:0 auto 10px;
+    display:grid;place-items:center;
+    font-size:16px;
+    font-weight:700;
+  }
+  .pod-name { font-size:12px;font-weight:600;margin-bottom:3px; }
+  .pod-role { font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:0.05em; }
+  .pod-card.you {
+    border-color:rgba(0,229,160,0.3);
+    background:rgba(0,229,160,0.04);
+  }
+  .you-badge {
+    display:inline-block;margin-top:6px;
+    font-family:var(--mono);font-size:8px;
+    padding:2px 7px;border-radius:3px;
+    background:rgba(0,229,160,0.15);color:var(--accent);
+    letter-spacing:0.08em;
+  }
+
+  /* ROADMAP */
+  .roadmap-row {
+    padding:0 20px;
+  }
+  .roadmap-timeline {
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:0;
+    padding: 16px 0;
+    position:relative;
+  }
+  .roadmap-timeline::before {
+    content:'';
+    position:absolute;top:28px;left:12%;right:12%;height:2px;
+    background:linear-gradient(90deg, var(--accent), var(--accent2), var(--accent4), var(--muted));
+  }
+  .milestone {
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+    position:relative;
+  }
+  .ms-dot {
+    width:16px;height:16px;border-radius:50%;
+    border:2px solid;
+    position:relative;z-index:1;
+  }
+  .ms-dot.done { background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px var(--accent); }
+  .ms-dot.active{ background:var(--accent2);border-color:var(--accent2);box-shadow:0 0 10px var(--accent2);animation:pulse 2s infinite; }
+  .ms-dot.next { background:transparent;border-color:var(--accent4); }
+  .ms-dot.future{ background:transparent;border-color:var(--muted); }
+  .ms-label { font-family:var(--mono);font-size:9px;color:var(--muted);text-align:center;letter-spacing:0.06em;text-transform:uppercase; }
+  .ms-title { font-size:11px;font-weight:600;text-align:center;line-height:1.3; }
+  .ms-q { font-family:var(--mono);font-size:9px;text-align:center;margin-top:2px; }
+  .ms-q.done { color:var(--accent); }
+  .ms-q.active{ color:var(--accent2); }
+  .ms-q.next { color:var(--accent4); }
+  .ms-q.future{ color:var(--muted); }
+
+</style>
+</head>
+<body>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon"></div>
+      Connectivity<span>OS</span>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-item active">Platform</div>
+      <div class="nav-item">Connectors</div>
+      <div class="nav-item">Sprint</div>
+      <div class="nav-item">Roadmap</div>
+      <div class="nav-item">Docs</div>
+    </nav>
+
+    <div class="header-right">
+      <div class="status-pill">
+        <div class="pulse"></div>
+        ALL SYSTEMS OPERATIONAL
+      </div>
+      <div class="avatar">JL</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- SIDEBAR -->
+    <sidebar>
+      <div class="sidebar-section">Overview</div>
+      <div class="sidebar-item active">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" rx="1" fill="currentColor"/><rect x="8" y="1" width="5" height="5" rx="1" fill="currentColor"/><rect x="1" y="8" width="5" height="5" rx="1" fill="currentColor"/><rect x="8" y="8" width="5" height="5" rx="1" fill="currentColor"/></svg>
+        Dashboard
+      </div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M4 7h6M7 4v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Network Map
+      </div>
+
+      <div class="sidebar-section">Connectors</div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2" y="2" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 7h4M7 5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Banking APIs
+        <span class="badge">12</span>
+      </div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 4h10M2 7h10M2 10h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        ERP Systems
+        <span class="badge info">8</span>
+      </div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/><path d="M7 4v3l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Fund Portals
+        <span class="badge">6</span>
+      </div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2L2 5v4l5 3 5-3V5L7 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        Digital Assets
+        <span class="badge warn">3</span>
+      </div>
+
+      <div class="sidebar-section">Pod</div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="5" cy="4" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="4" r="2" stroke="currentColor" stroke-width="1.5"/><path d="M1 12c0-2.2 1.8-4 4-4s4 1.8 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M11 8.5c1.1.6 2 1.9 2 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Team
+      </div>
+      <div class="sidebar-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2h10v2H2zM2 6h10v2H2zM2 10h6v2H2z" fill="currentColor"/></svg>
+        Sprint Board
+        <span class="badge warn">4</span>
+      </div>
+    </sidebar>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- PAGE HEADER -->
+      <div class="page-header">
+        <div>
+          <div class="page-title">Connectivity <span>Platform</span></div>
+          <div class="page-sub">// real-time data exchange layer · pod command center</div>
+        </div>
+        <button class="btn-primary">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          New Connector
+        </button>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-strip">
+        <div class="kpi green">
+          <div class="kpi-label">Active Connectors</div>
+          <div class="kpi-value">29</div>
+          <div class="kpi-delta"><span class="delta-up">↑ 3</span> this sprint</div>
+        </div>
+        <div class="kpi blue">
+          <div class="kpi-label">Msgs / Second</div>
+          <div class="kpi-value">14.2k</div>
+          <div class="kpi-delta"><span class="delta-up">↑ 18%</span> vs last wk</div>
+        </div>
+        <div class="kpi orange">
+          <div class="kpi-label">Avg Latency</div>
+          <div class="kpi-value">38ms</div>
+          <div class="kpi-delta"><span class="delta-up">↓ 12ms</span> optimized</div>
+        </div>
+        <div class="kpi purple">
+          <div class="kpi-label">Uptime SLA</div>
+          <div class="kpi-value">99.97%</div>
+          <div class="kpi-delta"><span class="delta-up">●</span> 30-day rolling</div>
+        </div>
+      </div>
+
+      <!-- NETWORK MAP + CONNECTORS -->
+      <div class="two-col">
+        <!-- Network Viz -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Live Network Topology</div>
+            <div class="card-meta">REAL-TIME · 29 NODES</div>
+          </div>
+          <div class="network-map">
+            <svg class="network-svg" viewBox="0 0 700 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Center Hub -->
+              <circle cx="350" cy="130" r="32" fill="rgba(0,229,160,0.08)" stroke="#00e5a0" stroke-width="1.5"/>
+              <circle cx="350" cy="130" r="18" fill="rgba(0,229,160,0.15)" stroke="#00e5a0" stroke-width="2"/>
+              <circle cx="350" cy="130" r="6" fill="#00e5a0"/>
+              <text x="350" y="172" text-anchor="middle" fill="#5a6a7a" font-size="10" font-family="DM Mono">CORE HUB</text>
+
+              <!-- BANKS -->
+              <line x1="350" y1="130" x2="100" y2="50" stroke="#00e5a0" stroke-width="1" class="flow-line" style="animation-delay:0s"/>
+              <circle cx="100" cy="50" r="18" fill="rgba(0,229,160,0.1)" stroke="#00e5a0" stroke-width="1.5"/>
+              <text x="100" y="54" text-anchor="middle" fill="#00e5a0" font-size="11">🏦</text>
+              <text x="100" y="76" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">SWIFT</text>
+
+              <line x1="350" y1="130" x2="100" y2="130" stroke="#00e5a0" stroke-width="1" class="flow-line" style="animation-delay:0.3s"/>
+              <circle cx="100" cy="130" r="18" fill="rgba(0,229,160,0.1)" stroke="#00e5a0" stroke-width="1.5"/>
+              <text x="100" y="134" text-anchor="middle" fill="#00e5a0" font-size="11">🏦</text>
+              <text x="100" y="156" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">PLAID</text>
+
+              <line x1="350" y1="130" x2="100" y2="210" stroke="#00e5a0" stroke-width="1" class="flow-line" style="animation-delay:0.6s"/>
+              <circle cx="100" cy="210" r="18" fill="rgba(0,229,160,0.1)" stroke="#00e5a0" stroke-width="1.5"/>
+              <text x="100" y="214" text-anchor="middle" fill="#00e5a0" font-size="11">🏦</text>
+              <text x="100" y="236" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">ACH/WIRE</text>
+
+              <!-- ERPs -->
+              <line x1="350" y1="130" x2="220" y2="30" stroke="#0080ff" stroke-width="1" class="flow-line" style="animation-delay:0.15s"/>
+              <circle cx="220" cy="30" r="18" fill="rgba(0,128,255,0.1)" stroke="#0080ff" stroke-width="1.5"/>
+              <text x="220" y="34" text-anchor="middle" fill="#0080ff" font-size="11">⚙️</text>
+              <text x="220" y="56" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">SAP</text>
+
+              <line x1="350" y1="130" x2="220" y2="230" stroke="#0080ff" stroke-width="1" class="flow-line" style="animation-delay:0.45s"/>
+              <circle cx="220" cy="230" r="18" fill="rgba(0,128,255,0.1)" stroke="#0080ff" stroke-width="1.5"/>
+              <text x="220" y="234" text-anchor="middle" fill="#0080ff" font-size="11">⚙️</text>
+              <text x="220" y="256" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">ORACLE</text>
+
+              <!-- Fund Portals -->
+              <line x1="350" y1="130" x2="480" y2="30" stroke="#a855f7" stroke-width="1" class="flow-line" style="animation-delay:0.2s"/>
+              <circle cx="480" cy="30" r="18" fill="rgba(168,85,247,0.1)" stroke="#a855f7" stroke-width="1.5"/>
+              <text x="480" y="34" text-anchor="middle" fill="#a855f7" font-size="11">📊</text>
+              <text x="480" y="56" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">BLOOMBERG</text>
+
+              <line x1="350" y1="130" x2="480" y2="230" stroke="#a855f7" stroke-width="1" class="flow-line" style="animation-delay:0.5s"/>
+              <circle cx="480" cy="230" r="18" fill="rgba(168,85,247,0.1)" stroke="#a855f7" stroke-width="1.5"/>
+              <text x="480" y="234" text-anchor="middle" fill="#a855f7" font-size="11">📊</text>
+              <text x="480" y="256" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">SS&C</text>
+
+              <!-- Digital Assets -->
+              <line x1="350" y1="130" x2="600" y2="50" stroke="#ff6b35" stroke-width="1" class="flow-line" style="animation-delay:0.25s"/>
+              <circle cx="600" cy="50" r="18" fill="rgba(255,107,53,0.1)" stroke="#ff6b35" stroke-width="1.5"/>
+              <text x="600" y="54" text-anchor="middle" fill="#ff6b35" font-size="11">⛓️</text>
+              <text x="600" y="76" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">ETHEREUM</text>
+
+              <line x1="350" y1="130" x2="600" y2="130" stroke="#ff6b35" stroke-width="1" class="flow-line" style="animation-delay:0.55s"/>
+              <circle cx="600" cy="130" r="18" fill="rgba(255,107,53,0.1)" stroke="#ff6b35" stroke-width="1.5"/>
+              <text x="600" y="134" text-anchor="middle" fill="#ff6b35" font-size="11">⛓️</text>
+              <text x="600" y="156" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">SOLANA</text>
+
+              <line x1="350" y1="130" x2="600" y2="210" stroke="#ff6b35" stroke-width="1" class="flow-line" style="animation-delay:0.8s"/>
+              <circle cx="600" cy="210" r="18" fill="rgba(255,107,53,0.08)" stroke="#ff6b35" stroke-width="1" stroke-dasharray="4 2"/>
+              <text x="600" y="214" text-anchor="middle" fill="#ff6b35" font-size="11">⛓️</text>
+              <text x="600" y="236" text-anchor="middle" fill="#5a6a7a" font-size="9" font-family="DM Mono">RIPPLE ⚠</text>
+
+              <!-- Legend -->
+              <circle cx="30" cy="195" r="4" fill="#00e5a0"/>
+              <text x="40" y="199" fill="#5a6a7a" font-size="9" font-family="DM Mono">Banks</text>
+              <circle cx="30" cy="210" r="4" fill="#0080ff"/>
+              <text x="40" y="214" fill="#5a6a7a" font-size="9" font-family="DM Mono">ERPs</text>
+              <circle cx="30" cy="225" r="4" fill="#a855f7"/>
+              <text x="40" y="229" fill="#5a6a7a" font-size="9" font-family="DM Mono">Funds</text>
+              <circle cx="30" cy="240" r="4" fill="#ff6b35"/>
+              <text x="40" y="244" fill="#5a6a7a" font-size="9" font-family="DM Mono">Digital Assets</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Right panel -->
+        <div class="right-col">
+          <!-- Throughput mini chart -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Throughput · 7 Days</div>
+              <div class="card-meta" style="color:var(--accent)">+18% WoW</div>
+            </div>
+            <div class="chart-area">
+              <div class="chart-bars">
+                <div class="bar-group">
+                  <div class="bar" style="height:52%;background:linear-gradient(180deg,var(--accent2),rgba(0,128,255,0.3))"></div>
+                  <div class="bar-label">M</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:68%;background:linear-gradient(180deg,var(--accent2),rgba(0,128,255,0.3))"></div>
+                  <div class="bar-label">T</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:74%;background:linear-gradient(180deg,var(--accent2),rgba(0,128,255,0.3))"></div>
+                  <div class="bar-label">W</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:61%;background:linear-gradient(180deg,var(--accent2),rgba(0,128,255,0.3))"></div>
+                  <div class="bar-label">T</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:88%;background:linear-gradient(180deg,var(--accent2),rgba(0,128,255,0.3))"></div>
+                  <div class="bar-label">F</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:45%;background:linear-gradient(180deg,rgba(0,128,255,0.5),rgba(0,128,255,0.2))"></div>
+                  <div class="bar-label">S</div>
+                </div>
+                <div class="bar-group">
+                  <div class="bar" style="height:100%;background:linear-gradient(180deg,var(--accent),rgba(0,229,160,0.3));box-shadow:0 0 12px rgba(0,229,160,0.3)"></div>
+                  <div class="bar-label" style="color:var(--accent)">T</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alerts -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Active Alerts</div>
+              <div class="card-meta" style="color:var(--accent3)">2 WARN</div>
+            </div>
+            <div class="alerts-list">
+              <div class="alert-item">
+                <div class="alert-icon">⚠️</div>
+                <div>
+                  <div class="alert-msg">Ripple connector auth token expiring in 6h</div>
+                  <div class="alert-time">Assigned → @eng-lead · 14m ago</div>
+                </div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-icon">⚠️</div>
+                <div>
+                  <div class="alert-msg">SAP ERP rate limit at 87% capacity</div>
+                  <div class="alert-time">Monitoring · throttle queued · 32m ago</div>
+                </div>
+              </div>
+              <div class="alert-item">
+                <div class="alert-icon">✅</div>
+                <div>
+                  <div class="alert-msg">Bloomberg FTP migration completed</div>
+                  <div class="alert-time">Resolved · 2h ago</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPRINT WORK + CONNECTORS TABLE -->
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Sprint 14 — In Progress</div>
+            <div class="card-meta">4 ITEMS · ENDS FRI</div>
+          </div>
+          <div class="sprint-items">
+            <div class="sprint-item">
+              <div class="sprint-top">
+                <div class="sprint-label">WebSocket multiplexing for Bank API fanout</div>
+                <span class="sprint-tag tag-eng">ENG</span>
+              </div>
+              <div class="sprint-bar"><div class="sprint-progress" style="width:75%;background:var(--accent2)"></div></div>
+            </div>
+            <div class="sprint-item">
+              <div class="sprint-top">
+                <div class="sprint-label">Fund portal OAuth2 connector — SS&C Advent</div>
+                <span class="sprint-tag tag-pm">PM</span>
+              </div>
+              <div class="sprint-bar"><div class="sprint-progress" style="width:90%;background:var(--accent)"></div></div>
+            </div>
+            <div class="sprint-item">
+              <div class="sprint-top">
+                <div class="sprint-label">Digital asset network event schema v2</div>
+                <span class="sprint-tag tag-data">DATA</span>
+              </div>
+              <div class="sprint-bar"><div class="sprint-progress" style="width:40%;background:var(--accent4)"></div></div>
+            </div>
+            <div class="sprint-item">
+              <div class="sprint-top">
+                <div class="sprint-label">Connector observability — latency p99 dashboards</div>
+                <span class="sprint-tag tag-eng">ENG</span>
+              </div>
+              <div class="sprint-bar"><div class="sprint-progress" style="width:55%;background:var(--accent2)"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connector table -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Top Connectors</div>
+            <div class="card-meta">BY VOLUME</div>
+          </div>
+          <div class="connectors-list">
+            <div class="connector-row">
+              <div class="conn-icon" style="background:rgba(0,229,160,0.1)">🏦</div>
+              <div><div class="conn-name">SWIFT gpi</div><div class="conn-type">ISO 20022 · REST</div></div>
+              <div class="conn-lat">22ms</div>
+              <div class="conn-msgs">4.1k/s</div>
+              <div class="status-dot s-live"></div>
+            </div>
+            <div class="connector-row">
+              <div class="conn-icon" style="background:rgba(0,128,255,0.1)">⚙️</div>
+              <div><div class="conn-name">SAP S/4HANA</div><div class="conn-type">OData · RFC</div></div>
+              <div class="conn-lat">48ms</div>
+              <div class="conn-msgs">2.8k/s</div>
+              <div class="status-dot s-warn"></div>
+            </div>
+            <div class="connector-row">
+              <div class="conn-icon" style="background:rgba(168,85,247,0.1)">📊</div>
+              <div><div class="conn-name">Bloomberg B-PIPE</div><div class="conn-type">SFTP · FIX</div></div>
+              <div class="conn-lat">31ms</div>
+              <div class="conn-msgs">2.2k/s</div>
+              <div class="status-dot s-live"></div>
+            </div>
+            <div class="connector-row">
+              <div class="conn-icon" style="background:rgba(255,107,53,0.1)">⛓️</div>
+              <div><div class="conn-name">Ethereum RPC</div><div class="conn-type">JSON-RPC · WS</div></div>
+              <div class="conn-lat">61ms</div>
+              <div class="conn-msgs">1.9k/s</div>
+              <div class="status-dot s-live"></div>
+            </div>
+            <div class="connector-row">
+              <div class="conn-icon" style="background:rgba(0,229,160,0.1)">🏦</div>
+              <div><div class="conn-name">Plaid API</div><div class="conn-type">REST · OAuth2</div></div>
+              <div class="conn-lat">28ms</div>
+              <div class="conn-msgs">1.4k/s</div>
+              <div class="status-dot s-live"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POD TEAM -->
+      <div class="pod-section">
+        <div class="pod-header">
+          <div class="pod-title">Connectivity Pod · 8 Members</div>
+          <div class="card-meta" style="color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.08em">MULTI-FUNCTIONAL · DEDICATED</div>
+        </div>
+        <div class="pod-grid">
+          <div class="pod-card you">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(0,229,160,0.2),rgba(0,229,160,0.05));color:var(--accent)">JL</div>
+            <div class="pod-name">Jordan Lee</div>
+            <div class="pod-role">Product Owner</div>
+            <div class="you-badge">YOU</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(0,128,255,0.2),rgba(0,128,255,0.05));color:var(--accent2)">MK</div>
+            <div class="pod-name">Maya K.</div>
+            <div class="pod-role">Eng Lead</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(0,128,255,0.15),rgba(0,128,255,0.03));color:var(--accent2)">TS</div>
+            <div class="pod-name">Tyler S.</div>
+            <div class="pod-role">Sr. Backend Eng</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(0,128,255,0.15),rgba(0,128,255,0.03));color:var(--accent2)">RN</div>
+            <div class="pod-name">Riya N.</div>
+            <div class="pod-role">Platform Eng</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(168,85,247,0.2),rgba(168,85,247,0.05));color:var(--accent4)">AC</div>
+            <div class="pod-name">Alex C.</div>
+            <div class="pod-role">Data Architect</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(168,85,247,0.03));color:var(--accent4)">PW</div>
+            <div class="pod-name">Priya W.</div>
+            <div class="pod-role">QA / Reliability</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(255,107,53,0.2),rgba(255,107,53,0.05));color:var(--accent3)">DM</div>
+            <div class="pod-name">Dev M.</div>
+            <div class="pod-role">Integrations Eng</div>
+          </div>
+          <div class="pod-card">
+            <div class="pod-avatar" style="background:linear-gradient(135deg,rgba(255,107,53,0.15),rgba(255,107,53,0.03));color:var(--accent3)">SB</div>
+            <div class="pod-name">Sara B.</div>
+            <div class="pod-role">Security Eng</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROADMAP -->
+      <div class="card" style="animation:fadeUp 0.5s 0.4s ease both">
+        <div class="card-header">
+          <div class="card-title">Platform Roadmap · 2025</div>
+          <div class="card-meta">Q1 → Q4</div>
+        </div>
+        <div class="roadmap-row">
+          <div class="roadmap-timeline">
+            <div class="milestone">
+              <div class="ms-dot done"></div>
+              <div class="ms-label">Q1</div>
+              <div class="ms-title">Core Hub Launch + Banking API Layer</div>
+              <div class="ms-q done">SHIPPED ✓</div>
+            </div>
+            <div class="milestone">
+              <div class="ms-dot active"></div>
+              <div class="ms-label">Q2 · NOW</div>
+              <div class="ms-title">ERP & Fund Portal Connectors</div>
+              <div class="ms-q active">IN PROGRESS</div>
+            </div>
+            <div class="milestone">
+              <div class="ms-dot next"></div>
+              <div class="ms-label">Q3</div>
+              <div class="ms-title">Digital Asset Networks + Real-Time Events</div>
+              <div class="ms-q next">PLANNED</div>
+            </div>
+            <div class="milestone">
+              <div class="ms-dot future"></div>
+              <div class="ms-label">Q4</div>
+              <div class="ms-title">Self-Serve Connector SDK + Marketplace</div>
+              <div class="ms-q future">FUTURE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div>
+
+</body>
+</html>
